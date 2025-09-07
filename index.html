@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>✨ ادرس مع ريان — التوجيهي 2008 ✨</title>
+  <style>
+    body {
+      font-family: "Tajawal", Arial, sans-serif;
+      background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+      color: #fff;
+      padding: 20px;
+    }
+    .container { max-width: 1100px; margin: auto; }
+    h1 { font-size: 28px; margin-bottom: 10px; text-align: center; }
+    p { text-align: center; opacity: .9; margin-bottom: 20px; }
+    .login, .task-input { margin: 12px 0; text-align: center; }
+    input {
+      padding: 10px 14px; border-radius: 8px; border: none; outline: none;
+      margin: 4px;
+    }
+    button {
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      margin: 4px;
+    }
+    .btn { background: #10b981; color: #fff; }
+    .btn:hover { background: #059669; }
+    .btn-secondary { background: #6366f1; color: #fff; }
+    .btn-secondary:hover { background: #4f46e5; }
+    .join {
+      display: block;
+      text-align: center;
+      margin: 20px auto;
+      padding: 14px;
+      border-radius: 10px;
+      background: #22c55e;
+      color: #fff;
+      font-weight: bold;
+      text-decoration: none;
+      width: fit-content;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+      100% { transform: scale(1); }
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill,minmax(280px,1fr));
+      gap: 18px;
+      margin-top: 20px;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+      transition: transform .3s;
+    }
+    .card:hover { transform: scale(1.03); }
+    .card h3 { margin-bottom: 10px; text-align: center; }
+    .task {
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(0,0,0,0.2);
+      padding: 8px;
+      margin-bottom: 8px;
+      border-radius: 6px;
+    }
+    .done { text-decoration: line-through; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>✨ ادرس مع ريان — لوحة التوجيهي 2008 ✨</h1>
+    <p>كل واحد بيسجل اسمه وبيكتب شو رح يدرس — والمهام بتبين عند الكل لحظياً! 🟢</p>
+
+    <div class="login" id="loginBox">
+      <input id="nameInput" placeholder="اكتب اسمك..." />
+      <button class="btn" id="enterBtn">دخول</button>
+    </div>
+    <div id="loggedAs" style="display:none; text-align:center;">
+      <span id="whoText"></span>
+      <button class="btn-secondary" id="logoutBtn">تبديل</button>
+    </div>
+
+    <a class="join" href="https://t.me/+dgTQJ8IVQMU2MTlk" target="_blank">
+      📢 للدخول لقروب التوجيهي جيل 2008 السنة الثانية لجميع الحقول الدراسية
+    </a>
+
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- Firebase scripts -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // ضع هنا بيانات مشروعك من Firebase console
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_AUTH_DOMAIN",
+      databaseURL: "YOUR_DATABASE_URL",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_STORAGE_BUCKET",
+      messagingSenderId: "YOUR_MSG_ID",
+      appId: "YOUR_APP_ID"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const grid = document.getElementById("grid");
+    let currentUser = null;
+
+    // login
+    document.getElementById("enterBtn").onclick = () => {
+      const name = document.getElementById("nameInput").value.trim();
+      if(!name) return alert("اكتب اسمك");
+      currentUser = name;
+      document.getElementById("whoText").innerText = "مسجل باسم: " + name;
+      document.getElementById("loginBox").style.display = "none";
+      document.getElementById("loggedAs").style.display = "block";
+      addUserIfNotExists(name);
+    };
+
+    document.getElementById("logoutBtn").onclick = () => {
+      currentUser = null;
+      document.getElementById("loginBox").style.display = "block";
+      document.getElementById("loggedAs").style.display = "none";
+    };
+
+    // add user if not exists
+    function addUserIfNotExists(name){
+      db.ref("users/" + name).once("value", snap=>{
+        if(!snap.exists()){
+          db.ref("users/" + name).set({ tasks: {} });
+        }
+      });
+    }
+
+    // add task
+    function addTask(user, text){
+      const id = Date.now().toString();
+      db.ref("users/" + user + "/tasks/" + id).set({ text, done:false });
+    }
+    // toggle
+    function toggleTask(user,id,done){
+      db.ref("users/" + user + "/tasks/" + id + "/done").set(!done);
+    }
+    // delete
+    function deleteTask(user,id){
+      db.ref("users/" + user + "/tasks/" + id).remove();
+    }
+
+    // render all users
+    db.ref("users").on("value", snap=>{
+      grid.innerHTML = "";
+      const data = snap.val() || {};
+      Object.keys(data).forEach(user=>{
+        const card = document.createElement("div");
+        card.className="card";
+        card.innerHTML = `<h3>${user}</h3><div id="tasks-${user}"></div>`;
+        if(currentUser === user){
+          const inp = document.createElement("input");
+          inp.placeholder="شو رح تدرس؟";
+          const btn = document.createElement("button");
+          btn.className="btn"; btn.innerText="أضف";
+          btn.onclick=()=>{ if(inp.value.trim()) addTask(user, inp.value.trim()); inp.value=""; };
+          const div=document.createElement("div"); div.className="task-input"; div.appendChild(inp); div.appendChild(btn);
+          card.appendChild(div);
+        }
+        grid.appendChild(card);
+        // render tasks
+        const tasksDiv=document.getElementById("tasks-"+user);
+        const tasks=data[user].tasks||{};
+        Object.keys(tasks).forEach(id=>{
+          const t=tasks[id];
+          const d=document.createElement("div");
+          d.className="task"+(t.done?" done":"");
+          d.innerHTML=`<span>${t.text}</span>`;
+          if(currentUser===user){
+            const c=document.createElement("div");
+            const toggleBtn=document.createElement("button");
+            toggleBtn.innerText=t.done?"❎":"✅";
+            toggleBtn.onclick=()=>toggleTask(user,id,t.done);
+            const delBtn=document.createElement("button");
+            delBtn.innerText="🗑️";
+            delBtn.onclick=()=>deleteTask(user,id);
+            c.appendChild(toggleBtn); c.appendChild(delBtn);
+            d.appendChild(c);
+          }
+          tasksDiv.appendChild(d);
+        });
+      });
+    });
+  </script>
+</body>
+</html>
